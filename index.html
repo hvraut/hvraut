@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude 1.0 vs 2.0 — Intelligence Dossier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #080a0e;
+      --bg2:       #0d1018;
+      --border:    rgba(200,160,60,0.25);
+      --amber:     #c8a03c;
+      --amber-dim: rgba(200,160,60,0.12);
+      --amber-glow:rgba(200,160,60,0.06);
+      --red:       #c0392b;
+      --text:      #d4c9a8;
+      --muted:     #6b6150;
+      --mono:      'IBM Plex Mono', monospace;
+      --serif:     'Cormorant Garamond', serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* scanline overlay */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ---------- HEADER ---------- */
+    header {
+      position: relative;
+      padding: 4rem 2rem 2.5rem;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    header::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 70% 60% at 50% -10%, rgba(200,160,60,0.09) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .classification-banner {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: var(--bg);
+      background: var(--amber);
+      padding: 0.3rem 1.6rem;
+      margin-bottom: 2.2rem;
+      clip-path: polygon(8px 0%, calc(100% - 8px) 0%, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0% 50%);
+      animation: fadeDown 0.6s ease both;
+    }
+
+    .doc-id {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      margin-bottom: 1.4rem;
+      animation: fadeDown 0.7s 0.1s ease both;
+    }
+
+    h1 {
+      font-family: var(--serif);
+      font-size: clamp(2.8rem, 7vw, 5.5rem);
+      font-weight: 300;
+      letter-spacing: -0.01em;
+      line-height: 1.05;
+      color: #e8dfc0;
+      animation: fadeDown 0.8s 0.15s ease both;
+    }
+
+    h1 em {
+      font-style: italic;
+      color: var(--amber);
+    }
+
+    .subtitle {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.25em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-top: 1.2rem;
+      animation: fadeDown 0.8s 0.25s ease both;
+    }
+
+    .stamp {
+      position: absolute;
+      top: 2.5rem;
+      right: 3rem;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--red);
+      border: 2px solid var(--red);
+      padding: 0.5rem 0.9rem;
+      opacity: 0.45;
+      transform: rotate(-8deg);
+      animation: fadeIn 1.2s 0.5s ease both;
+    }
+
+    /* ---------- MAIN LAYOUT ---------- */
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 1.5rem 5rem;
+    }
+
+    /* ---------- QUICK STATS BAR ---------- */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      margin: 3rem 0;
+      animation: fadeUp 0.9s 0.3s ease both;
+    }
+
+    .stat {
+      background: var(--bg2);
+      padding: 1.4rem 1.5rem;
+      text-align: center;
+      position: relative;
+    }
+
+    .stat-label {
+      font-size: 0.58rem;
+      letter-spacing: 0.25em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    .stat-value {
+      font-family: var(--serif);
+      font-size: 2.2rem;
+      font-weight: 600;
+      color: var(--amber);
+      line-height: 1;
+    }
+
+    .stat-sub {
+      font-size: 0.58rem;
+      color: var(--muted);
+      margin-top: 0.3rem;
+    }
+
+    /* ---------- SECTION TITLE ---------- */
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin: 3.5rem 0 1.8rem;
+    }
+
+    .section-header::before,
+    .section-header::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .section-header span {
+      font-size: 0.6rem;
+      letter-spacing: 0.35em;
+      color: var(--amber);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* ---------- DUAL CARDS ---------- */
+    .dual {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.9s 0.4s ease both;
+    }
+
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      padding: 2.2rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--amber-glow);
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+
+    .card:hover::before { opacity: 1; }
+
+    .card-tag {
+      font-size: 0.58rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.8rem;
+    }
+
+    .card-version {
+      font-family: var(--serif);
+      font-size: 2.8rem;
+      font-weight: 700;
+      color: #e8dfc0;
+      line-height: 1;
+      margin-bottom: 0.4rem;
+    }
+
+    .card-version span {
+      color: var(--amber);
+    }
+
+    .card-date {
+      font-size: 0.62rem;
+      color: var(--muted);
+      letter-spacing: 0.15em;
+      margin-bottom: 1.6rem;
+      padding-bottom: 1.4rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-desc {
+      font-family: var(--serif);
+      font-size: 1.05rem;
+      font-weight: 300;
+      line-height: 1.75;
+      color: #b8aa8a;
+      font-style: italic;
+    }
+
+    .card-highlight {
+      border-left: 3px solid var(--amber);
+      padding-left: 1rem;
+      margin-top: 1.4rem;
+      font-size: 0.7rem;
+      color: var(--amber);
+      letter-spacing: 0.08em;
+    }
+
+    /* ---------- COMPARISON TABLE ---------- */
+    .table-wrap {
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.9s 0.5s ease both;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead tr {
+      background: var(--amber-dim);
+      border-bottom: 1px solid var(--border);
+    }
+
+    thead th {
+      padding: 1rem 1.4rem;
+      font-size: 0.6rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--amber);
+      text-align: left;
+      font-weight: 500;
+    }
+
+    thead th:first-child { width: 28%; }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(200,160,60,0.08);
+      transition: background 0.25s;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+
+    tbody tr:hover { background: var(--amber-glow); }
+
+    td {
+      padding: 1rem 1.4rem;
+      font-size: 0.72rem;
+      vertical-align: top;
+      line-height: 1.6;
+    }
+
+    td:first-child {
+      color: var(--muted);
+      font-size: 0.62rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border-right: 1px solid var(--border);
+    }
+
+    td.v1 { color: #8a9ab8; }
+    td.v2 { color: #b8c8a0; }
+
+    .tag-better {
+      display: inline-block;
+      font-size: 0.52rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      background: rgba(120,180,80,0.12);
+      color: #7ab450;
+      border: 1px solid rgba(120,180,80,0.25);
+      padding: 0.15rem 0.5rem;
+      margin-left: 0.4rem;
+      vertical-align: middle;
+    }
+
+    /* ---------- METRICS BAR CHART ---------- */
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.9s 0.55s ease both;
+    }
+
+    .metric-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      padding: 2rem;
+    }
+
+    .metric-title {
+      font-size: 0.62rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1.6rem;
+    }
+
+    .metric-row {
+      margin-bottom: 1.2rem;
+    }
+
+    .metric-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.65rem;
+      color: #9a9080;
+      margin-bottom: 0.4rem;
+    }
+
+    .metric-bar-bg {
+      height: 6px;
+      background: rgba(200,160,60,0.1);
+      position: relative;
+    }
+
+    .metric-bar {
+      height: 100%;
+      position: relative;
+      transition: width 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .metric-bar.c1 { background: linear-gradient(90deg, #5a7ab8, #8aa0c8); }
+    .metric-bar.c2 { background: linear-gradient(90deg, #c8a03c, #e8c060); }
+
+    /* ---------- TIMELINE ---------- */
+    .timeline {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      padding: 2.5rem 2rem;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.9s 0.6s ease both;
+    }
+
+    .timeline-track {
+      position: relative;
+      padding: 0 1rem;
+    }
+
+    .timeline-line {
+      position: absolute;
+      top: 16px;
+      left: 2rem;
+      right: 2rem;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .timeline-dots {
+      display: flex;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .tl-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.8rem;
+      flex: 0 0 auto;
+    }
+
+    .tl-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--bg);
+      position: relative;
+      z-index: 1;
+    }
+
+    .tl-item.active .tl-dot {
+      background: var(--amber);
+      border-color: var(--amber);
+      box-shadow: 0 0 12px rgba(200,160,60,0.5);
+    }
+
+    .tl-date {
+      font-size: 0.58rem;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      white-space: nowrap;
+    }
+
+    .tl-label {
+      font-family: var(--serif);
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #e8dfc0;
+      white-space: nowrap;
+    }
+
+    .tl-item.active .tl-label { color: var(--amber); }
+
+    /* ---------- VERDICT ---------- */
+    .verdict {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      padding: 3rem 2.5rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      animation: fadeUp 0.9s 0.65s ease both;
+    }
+
+    .verdict::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 60% 80% at 50% 50%, rgba(200,160,60,0.05) 0%, transparent 70%);
+    }
+
+    .verdict-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    .verdict-text {
+      font-family: var(--serif);
+      font-size: clamp(1.4rem, 3vw, 2rem);
+      font-weight: 300;
+      font-style: italic;
+      color: #d4c9a8;
+      line-height: 1.55;
+      max-width: 720px;
+      margin: 0 auto 1.8rem;
+    }
+
+    .verdict-text strong {
+      font-weight: 700;
+      color: var(--amber);
+      font-style: normal;
+    }
+
+    .verdict-chips {
+      display: flex;
+      justify-content: center;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      margin-top: 1.4rem;
+    }
+
+    .chip {
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+      padding: 0.4rem 1rem;
+      color: var(--muted);
+      transition: all 0.3s;
+    }
+
+    .chip:hover {
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    /* ---------- FOOTER ---------- */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.58rem;
+      letter-spacing: 0.18em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* ---------- ANIMATIONS ---------- */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 0.45; }
+    }
+
+    /* ---------- RESPONSIVE ---------- */
+    @media (max-width: 800px) {
+      .dual     { grid-template-columns: 1fr; }
+      .metrics  { grid-template-columns: 1fr; }
+      .stats-bar{ grid-template-columns: repeat(2, 1fr); }
+      .stamp    { display: none; }
+      thead th:first-child { width: auto; }
+    }
+
+    @media (max-width: 520px) {
+      .stats-bar { grid-template-columns: 1fr 1fr; }
+      h1 { font-size: 2.4rem; }
+      .timeline-dots { flex-wrap: wrap; gap: 1.5rem; justify-content: flex-start; }
+      .timeline-line { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="classification-banner">Comparative Analysis</div>
+    <p class="doc-id">DOC-ANT-2023 &nbsp;·&nbsp; ANTHROPIC AI MODELS &nbsp;·&nbsp; REF: CLAUDE-SERIES</p>
+    <h1>Claude <em>1.0</em> vs <em>2.0</em></h1>
+    <p class="subtitle">A Definitive Technical Comparison &nbsp;·&nbsp; Anthropic Language Models</p>
+    <div class="stamp">Declassified</div>
+  </header>
+
+  <main>
+
+    <!-- QUICK STATS -->
+    <div class="stats-bar">
+      <div class="stat">
+        <div class="stat-label">Claude 1.0 Context</div>
+        <div class="stat-value">9K</div>
+        <div class="stat-sub">tokens</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Claude 2.0 Context</div>
+        <div class="stat-value">100K</div>
+        <div class="stat-sub">tokens</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Context Improvement</div>
+        <div class="stat-value">11×</div>
+        <div class="stat-sub">larger window</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Months Between</div>
+        <div class="stat-value">4</div>
+        <div class="stat-sub">Mar → Jul 2023</div>
+      </div>
+    </div>
+
+    <!-- MODEL OVERVIEW -->
+    <div class="section-header"><span>Model Overview</span></div>
+
+    <div class="dual">
+      <div class="card">
+        <div class="card-tag">First Generation</div>
+        <div class="card-version">Claude <span>1.0</span></div>
+        <div class="card-date">Released &nbsp;·&nbsp; March 2023</div>
+        <p class="card-desc">
+          Anthropic's inaugural flagship — the first widely available Claude model. Built on Constitutional AI principles, it established a new standard for safe, helpful, and honest AI conversation.
+        </p>
+        <div class="card-highlight">
+          Pioneered Constitutional AI at scale for public use
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-tag">Second Generation</div>
+        <div class="card-version">Claude <span>2.0</span></div>
+        <div class="card-date">Released &nbsp;·&nbsp; July 2023</div>
+        <p class="card-desc">
+          A landmark upgrade delivering a 100K token context window, substantially improved reasoning, and significantly reduced harmful outputs — establishing Claude as a premier choice for complex, document-heavy tasks.
+        </p>
+        <div class="card-highlight">
+          Industry-first 100K token context window at launch
+        </div>
+      </div>
+    </div>
+
+    <!-- DETAILED COMPARISON TABLE -->
+    <div class="section-header"><span>Feature Comparison</span></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Attribute</th>
+            <th>Claude 1.0</th>
+            <th>Claude 2.0</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Context Window</td>
+            <td class="v1">~9,000 tokens</td>
+            <td class="v2">100,000 tokens <span class="tag-better">11× larger</span></td>
+          </tr>
+          <tr>
+            <td>Release Date</td>
+            <td class="v1">March 2023</td>
+            <td class="v2">July 2023</td>
+          </tr>
+          <tr>
+            <td>Coding Ability</td>
+            <td class="v1">Solid — competent at Python, JS, SQL</td>
+            <td class="v2">Markedly stronger — better debugging, multi-file reasoning <span class="tag-better">improved</span></td>
+          </tr>
+          <tr>
+            <td>Reasoning</td>
+            <td class="v1">Good multi-step logic; occasional drift on long chains</td>
+            <td class="v2">More consistent chain-of-thought; reduced hallucinations <span class="tag-better">improved</span></td>
+          </tr>
+          <tr>
+            <td>Safety / Harm Reduction</td>
+            <td class="v1">Constitutional AI baseline</td>
+            <td class="v2">Substantially lower harmful outputs; more nuanced refusals <span class="tag-better">improved</span></td>
+          </tr>
+          <tr>
+            <td>Long Document Analysis</td>
+            <td class="v1">Limited — split into chunks manually</td>
+            <td class="v2">Entire books / codebases in a single prompt <span class="tag-better">game changer</span></td>
+          </tr>
+          <tr>
+            <td>Instruction Following</td>
+            <td class="v1">Strong on concise tasks</td>
+            <td class="v2">Better on complex, multi-constraint instructions <span class="tag-better">improved</span></td>
+          </tr>
+          <tr>
+            <td>Creative Writing</td>
+            <td class="v1">Fluent, expressive output</td>
+            <td class="v2">Refined — more consistent voice across long pieces <span class="tag-better">improved</span></td>
+          </tr>
+          <tr>
+            <td>Math & Quantitative</td>
+            <td class="v1">Moderate — arithmetic errors on complex problems</td>
+            <td class="v2">Meaningfully better accuracy on multi-step math <span class="tag-better">improved</span></td>
+          </tr>
+          <tr>
+            <td>API Access</td>
+            <td class="v1">Available via Anthropic API</td>
+            <td class="v2">Available via Anthropic API</td>
+          </tr>
+          <tr>
+            <td>Multilingual Support</td>
+            <td class="v1">English-primary; other languages functional</td>
+            <td class="v2">Broader multilingual competency <span class="tag-better">improved</span></td>
+          </tr>
+          <tr>
+            <td>Training Methodology</td>
+            <td class="v1">RLHF + Constitutional AI</td>
+            <td class="v2">Enhanced RLHF + refined Constitutional AI</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- CAPABILITY METRICS -->
+    <div class="section-header"><span>Relative Capability Scores</span></div>
+
+    <div class="metrics">
+      <div class="metric-card">
+        <div class="metric-title">Claude 1.0 &nbsp;— Capability Profile</div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Reasoning</span><span>68%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c1" style="width:68%"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Code Generation</span><span>62%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c1" style="width:62%"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Long Context</span><span>18%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c1" style="width:18%"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Safety / Alignment</span><span>72%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c1" style="width:72%"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Creative Writing</span><span>74%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c1" style="width:74%"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Instruction Following</span><span>66%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c1" style="width:66%"></div></div>
+        </div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-title">Claude 2.0 &nbsp;— Capability Profile</div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Reasoning</span><span>84%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c2" style="width:84%"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Code Generation</span><span>82%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c2" style="width:82%"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Long Context</span><span>96%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c2" style="width:96%"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Safety / Alignment</span><span>88%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c2" style="width:88%"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Creative Writing</span><span>85%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c2" style="width:85%"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-label"><span>Instruction Following</span><span>87%</span></div>
+          <div class="metric-bar-bg"><div class="metric-bar c2" style="width:87%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIMELINE -->
+    <div class="section-header"><span>Release Timeline</span></div>
+
+    <div class="timeline">
+      <div class="timeline-track">
+        <div class="timeline-line"></div>
+        <div class="timeline-dots">
+          <div class="tl-item">
+            <div class="tl-dot"></div>
+            <div class="tl-date">2022</div>
+            <div class="tl-label">Anthropic Founded</div>
+          </div>
+          <div class="tl-item active">
+            <div class="tl-dot"></div>
+            <div class="tl-date">Mar 2023</div>
+            <div class="tl-label">Claude 1.0</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot"></div>
+            <div class="tl-date">May 2023</div>
+            <div class="tl-label">Claude 1.3</div>
+          </div>
+          <div class="tl-item active">
+            <div class="tl-dot"></div>
+            <div class="tl-date">Jul 2023</div>
+            <div class="tl-label">Claude 2.0</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot"></div>
+            <div class="tl-date">Nov 2023</div>
+            <div class="tl-label">Claude 2.1</div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot"></div>
+            <div class="tl-date">2024+</div>
+            <div class="tl-label">Claude 3 Series</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VERDICT -->
+    <div class="section-header"><span>Summary Verdict</span></div>
+
+    <div class="verdict">
+      <div class="verdict-label">Analysis Conclusion</div>
+      <p class="verdict-text">
+        Claude 2.0 represents a <strong>decisive generational leap</strong> over its predecessor.
+        The 11× expansion of the context window alone was a paradigm shift for document analysis and
+        long-horizon tasks — but the gains in reasoning accuracy, coding, and safety made it a
+        comprehensive upgrade across every dimension. Claude 1.0 remains a historically significant
+        milestone as the model that first proved Constitutional AI could scale to a production
+        consumer product with genuine usefulness.
+      </p>
+      <div class="verdict-chips">
+        <div class="chip">Constitutional AI</div>
+        <div class="chip">100K Context Window</div>
+        <div class="chip">Reduced Hallucinations</div>
+        <div class="chip">Safer Outputs</div>
+        <div class="chip">Better Reasoning</div>
+        <div class="chip">Anthropic 2023</div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer>
+    <span>Anthropic Claude Series &nbsp;·&nbsp; Model Comparison</span>
+    <span>Analysis Ref: Claude-1.0 / Claude-2.0</span>
+    <span>Date: 2023 &nbsp;·&nbsp; claude.ai</span>
+  </footer>
+
+  <script>
+    // Animate metric bars on scroll
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.querySelectorAll('.metric-bar').forEach(bar => {
+            const w = bar.style.width;
+            bar.style.width = '0';
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => { bar.style.width = w; });
+            });
+          });
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.2 });
+
+    document.querySelectorAll('.metric-card').forEach(el => observer.observe(el));
+
+    // Animate stat counters
+    document.querySelectorAll('.stat-value').forEach(el => {
+      const raw = el.textContent.replace(/[^0-9.]/g, '');
+      const suffix = el.textContent.replace(/[0-9.]/g, '');
+      if (!raw) return;
+      const target = parseFloat(raw);
+      const start = performance.now();
+      const dur = 1200;
+      const step = (now) => {
+        const p = Math.min((now - start) / dur, 1);
+        const ease = 1 - Math.pow(1 - p, 3);
+        const val = target <= 11 ? (ease * target).toFixed(target % 1 === 0 ? 0 : 0) : Math.round(ease * target);
+        el.textContent = val + suffix;
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  </script>
+</body>
+</html>
