@@ -29,11 +29,6 @@ function rev(tx) {
 function getYear(dateStr)  { return dateStr.split('-')[2]; }            // DD-MM-YYYY
 function getMonth(dateStr) { return parseInt(dateStr.split('-')[1]); }  // 1-based
 
-function monthLabel(dateStr) {
-  const [, mm, yyyy] = dateStr.split('-');
-  return MONTH_NAMES[parseInt(mm) - 1] + "'" + yyyy.slice(2);  // e.g. "Mar'21"
-}
-
 function fmtDate(date) {
   return date.toISOString().slice(0, 10);
 }
@@ -228,7 +223,7 @@ const DASH_DATA = {
 // ── Embed into dashboard.html ─────────────────────────────────────────────
 const dashPath = path.join(__dirname, '..', 'dashboard.html');
 if (!fs.existsSync(dashPath)) {
-  console.error('ERROR: DATA_PLACEHOLDER sentinel not found in dashboard.html');
+  console.error('ERROR: dashboard.html not found at ' + dashPath);
   process.exit(1);
 }
 let html = fs.readFileSync(dashPath, 'utf8');
