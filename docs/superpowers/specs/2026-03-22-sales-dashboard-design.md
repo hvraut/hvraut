@@ -4,7 +4,7 @@
 
 ## Overview
 
-A single-page HTML sales analytics dashboard built from two CSV data sources and deployed as a static site on Vercel (and committed to GitHub). All data is pre-computed at build time and embedded as JavaScript constants. Charts are rendered with Chart.js loaded from CDN.
+A single-page HTML sales analytics dashboard built from two CSV data sources and deployed as a static site on Vercel (and committed to GitHub). All data is pre-computed by a Node.js build script and the results are embedded directly into `dashboard.html` as inline `<script>` constants. Charts are rendered with Chart.js v4.4.4 loaded from CDN.
 
 ---
 
@@ -21,114 +21,232 @@ A single-page HTML sales analytics dashboard built from two CSV data sources and
 - **Payment methods:** UPI, Credit Card, Debit Card, Cash, Net Banking
 - **Channels:** Online, In-store
 
+### Field Semantics
+
+- **`Price`** — total transaction value in ₹ (not per-unit; varies per transaction)
+- **`Discounts`** — absolute ₹ amount deducted from Price
+- **`Revenue formula`** — `Price − Discounts` per transaction (Units field is informational only)
+- **`Returned`** — string literal `"TRUE"` or `"FALSE"` (parse with `=== "TRUE"`)
+- **`Date_of_Purchase`** — format `DD-MM-YYYY`
+
 ---
 
 ## Visual Style
 
 - **Theme:** Clean Light — white cards on `#f5f7fa` background, indigo (`#4f46e5`) primary accent
-- **Typography:** System sans-serif stack
-- **Charts:** Chart.js (CDN) — bar charts, horizontal bar charts, donut charts, stacked bars
-- **Cards:** White, `border: 1px solid #e2e8f0`, subtle `box-shadow`
+- **Typography:** System sans-serif stack (`-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`)
+- **Charts:** Chart.js v4.4.4 via CDN (`https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js`)
+- **Cards:** White background, `border: 1px solid #e2e8f0`, `box-shadow: 0 1px 4px rgba(0,0,0,0.07)`
 
 ---
 
 ## Layout: Overview First
 
 ```
-┌─────────────────────────────────────────────┐
-│  Header: Title + Year Tabs (2021/2022/2023/All) │
-├───────┬───────┬───────┬─────────────────────┤
-│ KPI 1 │ KPI 2 │ KPI 3 │       KPI 4         │
-├───────────────────────┬─────────────────────┤
-│  Monthly Revenue      │  Revenue by Category│
-│  Bar Chart (12 bars)  │  Horizontal Bars    │
-├───────┬───────┬───────┴─────────────────────┤
-│ Top   │Gender │    Age Distribution         │
-│ Cities│ Donut │    Bar Chart (5 age groups) │
-├───────┴───────┴─────────────────────────────┤
-│ Channel Split │ Payment Methods │ Return Rate│
-│ Stacked Bar   │ Horizontal Bars │ by Category│
-└─────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────┐
+│  Header: "Sales Analytics Dashboard" + date range subtitle        │
+│  Year tabs: [ 2021 ] [ 2022 ] [ 2023 ] [ All ]                   │
+├──────────┬──────────┬──────────┬──────────────────────────────────┤
+│  Revenue │  Txns    │ Customers│  Return Rate                     │  ← KPI row
+├──────────┴──────────┴──────────┴──────────────────────────────────┤
+│  Monthly Revenue Bar Chart (2/3 width)  │ Revenue by Category     │  ← Section 1
+├─────────────────────┬──────────────────┬────────────────────────   │
+│  Top Cities Revenue │  Gender Donut    │  Age Distribution Bars   │  ← Section 2
+├─────────────────────┼──────────────────┼──────────────────────────┤
+│  Channel Split Bar  │  Payment Methods │  Return Rate by Category │  ← Section 3
+└─────────────────────┴──────────────────┴──────────────────────────┘
 ```
+
+---
+
+## Year Filter Behaviour
+
+The year tabs (`2021`, `2022`, `2023`, `All`) filter the following elements:
+- All four KPI card values
+- Monthly Revenue Bar Chart
+
+The following charts are **always all-time** (unaffected by year tabs):
+- Revenue by Category
+- Top Cities by Revenue
+- Gender Split
+- Age Distribution
+- Purchase Channel Split
+- Payment Methods
+- Return Rate by Category
 
 ---
 
 ## Sections & Metrics
 
 ### Header
-- Dashboard title and date range subtitle
-- Year filter tabs: `2021` | `2022` | `2023` | `All`
-- Clicking a tab filters the monthly revenue chart and KPI values
+- Title: "Sales Analytics Dashboard"
+- Subtitle: "Mar 2021 – Mar 2023 · 999 customers · 10 cities"
+- Year filter tabs: `2021` | `2022` | `2023` | `All` (default: `All`)
 
-### KPI Row (4 cards)
-1. **Total Revenue** — `SUM(Price × Units − Discounts)` — with YoY change badge
-2. **Total Transactions** — count of transaction rows for selected year
-3. **Total Customers** — distinct Customer_IDs
-4. **Return Rate** — `COUNT(Returned=TRUE) / COUNT(*)` as % — red badge
+### KPI Row (4 cards — filtered by year tab)
+1. **Total Revenue** — `SUM(Price − Discounts)` for selected year — YoY badge (see below)
+2. **Total Transactions** — count of rows for selected year
+3. **Total Customers** — count of distinct Customer_IDs in transactions for selected year
+4. **Return Rate** — `COUNT(Returned="TRUE") / COUNT(*)` for selected year — red badge
+
+**YoY badge rules:**
+- Tab `2022`: compare to 2021 → show `+X%` / `−X%` in green/red
+- Tab `2023`: compare to 2022 → show `+X%` / `−X%` in green/red
+- Tab `2021`: no prior year in dataset → show "Baseline" badge (neutral grey)
+- Tab `All`: show the total date range instead of a YoY badge → "Mar 2021 – Mar 2023"
 
 ### Section 1: Revenue Performance
-- **Monthly Revenue Bar Chart** — 12 bars per year (Jan–Dec), filtered by selected year tab. Uses Chart.js bar chart.
-- **Revenue by Category** — horizontal bar chart showing % share of 6 categories (all-time, not filtered by year)
+**Monthly Revenue Bar Chart (Chart.js Bar)**
+- X-axis: months
+- Y-axis: ₹ revenue (formatted as `₹X.Xk` or `₹X.XM`)
+- Filtered by year tab:
+  - `2021`: 10 bars (Mar–Dec 2021; Jan–Feb 2021 absent from data)
+  - `2022`: 12 bars (Jan–Dec 2022)
+  - `2023`: 3 bars (Jan–Mar 2023)
+  - `All`: 25 bars (Mar 2021 → Mar 2023, labelled `Mar'21`, `Apr'21`, … `Mar'23`)
+- Bars for months with no data show zero height (not hidden)
 
-### Section 2: Customer Demographics
-- **Top 5 Cities by Revenue** — horizontal bar chart with ₹ values
-- **Gender Split** — donut chart (Male / Female / Other)
-- **Age Distribution** — bar chart bucketed: 18–24, 25–34, 35–44, 45–54, 55–64
+**Revenue by Category (Chart.js Horizontal Bar — all-time)**
+- 6 categories sorted by ₹ revenue descending
+- Labels show category name + ₹ value
 
-### Section 3: Channels & Payments
-- **Purchase Channel** — stacked bar (Online vs In-store %)
-- **Payment Methods** — horizontal bar chart (5 methods ranked by transaction count)
-- **Return Rate by Category** — horizontal bar chart, color-coded green→red by rate
+### Section 2: Customer Demographics (all-time)
+**Top 5 Cities by Revenue (Chart.js Horizontal Bar)**
+- Ranked by total `SUM(Price − Discounts)` for transactions linked to customers in that city
+- Shows ₹ values
+
+**Gender Split (Chart.js Doughnut)**
+- Segments: Male, Female, Other — from `customers.csv` Gender field
+- Shows % labels
+
+**Age Distribution (Chart.js Bar)**
+- Buckets: `18–24`, `25–34`, `35–44`, `45–54`, `55–64`
+- Ages below 18 or above 64: grouped into an `Other` bucket and shown if non-zero
+- Source: `customers.csv` Age field (customer demographics, not transaction-level)
+
+### Section 3: Channels & Payments (all-time)
+**Purchase Channel (Chart.js Bar — single grouped bar pair)**
+- Two bars side-by-side: `Online` count and `In-store` count
+- X-axis label: "Channel", showing absolute counts and % label on each bar
+
+**Payment Methods (Chart.js Horizontal Bar)**
+- 5 methods ranked by transaction count descending
+- Shows count + %
+
+**Return Rate by Category (Chart.js Horizontal Bar)**
+- 6 categories, `COUNT(Returned="TRUE") / COUNT(*)` per category
+- Bar color: green (`#4ade80`) for <25%, amber (`#facc15`) for 25–40%, red (`#ef4444`) for >40%
 
 ---
 
 ## Architecture
 
-### Approach
-Pre-compute all aggregations from the CSVs in a Node.js script (`scripts/build-data.js`). Output a JavaScript file (`dashboard-data.js`) containing all data as `const` objects. The HTML file loads `dashboard-data.js` before Chart.js initialisation.
-
 ### Files
 ```
 /
-├── index.html              ← existing Claude comparison page (unchanged)
-├── dashboard.html          ← new sales analytics dashboard
-├── dashboard-data.js       ← pre-computed data (generated by build script)
+├── index.html                        ← existing Claude comparison page (unchanged)
+├── dashboard.html                    ← sales analytics dashboard (hand-edited HTML)
 ├── scripts/
-│   └── build-data.js       ← Node.js CSV parser + aggregator
+│   └── build-data.js                 ← Node.js script; run once to embed data into dashboard.html
 └── docs/superpowers/specs/
     └── 2026-03-22-sales-dashboard-design.md
 ```
 
-### Data Processing (build-data.js)
-The script reads both CSVs, computes:
-- Monthly revenue per year (2021, 2022, 2023, all-time)
-- KPI totals per year
-- Category revenue shares
-- City revenue totals (top 10)
-- Gender breakdown (customer count)
-- Age bucket distribution
-- Channel split (transaction counts)
-- Payment method counts
-- Return rate per category
+### Data Embedding Strategy
+`build-data.js` reads both CSVs, computes all aggregations, then **writes the computed data directly into `dashboard.html`** by replacing a sentinel comment block:
 
-Outputs all results as a single `dashboard-data.js` file with named `const` exports.
+```html
+<!-- DATA_PLACEHOLDER -->
+<script>
+  // ⚠️ Auto-generated by scripts/build-data.js — do not edit manually
+  const DASH_DATA = { ... };
+</script>
+<!-- /DATA_PLACEHOLDER -->
+```
+
+This keeps the dashboard as a **single self-contained HTML file** with no external data dependency.
+
+### `DASH_DATA` Object Schema
+```js
+const DASH_DATA = {
+  meta: {
+    generatedAt: "2026-03-22",         // ISO date string
+    totalCustomers: 999,               // int
+    totalTransactions: 3000,           // int
+    dateRange: "Mar 2021 – Mar 2023"   // string
+  },
+
+  // KPIs per year — keys: "2021", "2022", "2023", "all"
+  kpis: {
+    "2021": { revenue: 0.0, transactions: 0, customers: 0, returnRate: 0.0 },
+    "2022": { revenue: 0.0, transactions: 0, customers: 0, returnRate: 0.0 },
+    "2023": { revenue: 0.0, transactions: 0, customers: 0, returnRate: 0.0 },
+    "all":  { revenue: 0.0, transactions: 0, customers: 0, returnRate: 0.0 }
+  },
+
+  // Monthly revenue — keys: "2021", "2022", "2023", "all"
+  // Each value is an array of { label: "Mar'21", revenue: 0.0 }
+  monthlyRevenue: {
+    "2021": [ { label: "Mar'21", revenue: 0.0 }, ... ],
+    "2022": [ { label: "Jan'22", revenue: 0.0 }, ... ],
+    "2023": [ { label: "Jan'23", revenue: 0.0 }, ... ],
+    "all":  [ { label: "Mar'21", revenue: 0.0 }, ... ]   // 25 entries
+  },
+
+  // All-time arrays (not year-filtered)
+  categoryRevenue: [
+    { name: "Electronics", revenue: 0.0 }, ...          // sorted desc
+  ],
+
+  cityRevenue: [
+    { city: "Mumbai", revenue: 0.0 }, ...               // top 5 sorted desc
+  ],
+
+  genderBreakdown: [
+    { gender: "Female", count: 0 }, ...
+  ],
+
+  ageDistribution: [
+    { bucket: "18–24", count: 0 },
+    { bucket: "25–34", count: 0 },
+    { bucket: "35–44", count: 0 },
+    { bucket: "45–54", count: 0 },
+    { bucket: "55–64", count: 0 },
+    { bucket: "Other", count: 0 }     // omit if count === 0
+  ],
+
+  channelBreakdown: [
+    { channel: "Online", count: 0 },
+    { channel: "In-store", count: 0 }
+  ],
+
+  paymentMethods: [
+    { method: "UPI", count: 0 }, ...                    // sorted desc
+  ],
+
+  returnRateByCategory: [
+    { name: "Electronics", rate: 0.0 }, ...             // rate as 0–1 float
+  ]
+};
+```
 
 ### Deployment
-1. Run `node scripts/build-data.js` to generate `dashboard-data.js`
-2. Commit all files to GitHub (`main` branch)
-3. Deploy to Vercel as a static site — no build step required on Vercel side (data is pre-built)
-4. `dashboard.html` is served at `/dashboard`
+1. Run `node scripts/build-data.js` locally — this rewrites the `<!-- DATA_PLACEHOLDER -->` block in `dashboard.html`
+2. Commit `dashboard.html` to GitHub `main` branch
+3. Vercel auto-deploys on push — **no Vercel build command needed** (dashboard.html is already built)
+4. Dashboard available at `https://<project>.vercel.app/dashboard.html`
+
+> **Note:** The build step is manual. `scripts/build-data.js` must be run and `dashboard.html` committed before pushing if data has changed.
 
 ---
 
 ## Constraints & Decisions
-- **No backend / no runtime CSV parsing** — all aggregations pre-computed
-- **Single HTML file** for dashboard (no bundler, no framework)
-- **Chart.js from CDN** — no npm install needed
-- **Existing `index.html` unchanged** — dashboard lives at `/dashboard.html`
-- **Year filter** implemented client-side with JavaScript, switching between pre-computed year datasets
-- **Currency** displayed as ₹ (Indian Rupees)
-- **Revenue formula:** `Units × Price − Discounts` per transaction
+- **Single HTML file** — all data and logic inlined; no external JS files at runtime
+- **No bundler, no npm at runtime** — Chart.js v4.4.4 from jsDelivr CDN only
+- **Year filter** — pure client-side JS, swaps pre-computed arrays into Chart.js instances
+- **Existing `index.html` unchanged**
+- **Currency:** ₹ (Indian Rupees)
+- **Revenue formula:** `Price − Discounts` per transaction row
 
 ---
 
@@ -136,5 +254,6 @@ Outputs all results as a single `dashboard-data.js` file with named `const` expo
 - User authentication
 - Real-time data refresh
 - Backend API
-- Mobile-specific layout (responsive but not mobile-first)
-- Editing or filtering data beyond year tabs
+- Mobile-first layout (responsive grid collapses to single column on narrow screens)
+- Filters beyond year tabs
+- Export / download functionality
